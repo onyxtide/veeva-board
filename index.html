@@ -1,9 +1,14 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.gh { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:12px; }
-.gh input { font:inherit; padding:6px 8px; border:1px solid #ccc; border-radius:6px; min-width:260px; }
-.gh button { font:inherit; padding:6px 10px; border:1px solid #888; border-radius:6px; background:#fff; cursor:pointer; }
-.gh .muted { color:#666; }
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.gh { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:12px; color: var(--muted); }
+.gh input { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-width:260px; background: var(--surface); color: var(--fg); }
+.gh input::placeholder { color: var(--muted); }
+.gh button { font:inherit; font-weight:600; padding:6px 12px; border-radius:6px; cursor:pointer; border:1px solid var(--accent); background: var(--surface); color: var(--accent); }
+.gh button.primary { background: var(--accent); color: var(--surface); }
+.gh button:hover { filter: brightness(1.1); }
+.gh button:focus-visible, .gh input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gh .muted { color: var(--muted); }
 </style></head><body>
 <title>Veeva Task Board</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%230b6e5f%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2214%22%20width%3D%2211%22%20height%3D%2236%22%20rx%3D%223%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2226.5%22%20y%3D%2214%22%20width%3D%2211%22%20height%3D%2224%22%20rx%3D%223%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22/%3E%3Crect%20x%3D%2241%22%20y%3D%2214%22%20width%3D%2211%22%20height%3D%2214%22%20rx%3D%223%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%2246.5%22%20cy%3D%2244%22%20r%3D%229%22%20fill%3D%22%23f0b45a%22/%3E%3Cpath%20d%3D%22M42.3%2044.2l3%203%205.2-6%22%20fill%3D%22none%22%20stroke%3D%22%230b6e5f%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
 <meta name="robots" content="noindex,nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
@@ -569,14 +574,14 @@ section.alerts { gap: 6px; margin-top: 10px; }
     const g = $("gh"); g.replaceChildren();
     if (!GH.token) {
       const inp = el("input", { type: "password", id: "ghtok", placeholder: "GitHub token (fine-grained, μόνο αυτό το repo)", autocomplete: "off" });
-      g.append(inp, el("button", { type: "button", onclick: () => {
+      g.append(inp, el("button", { type: "button", class: "primary", onclick: () => {
         const v = inp.value.trim(); if (!v) return;
         GH.token = v; try { localStorage.setItem("vtb-gh-token", v); } catch (e) {}
         load(true);
       } }, "Σύνδεση"), el("span", { class: "muted", text: msg || "Τα δεδομένα είναι σε ιδιωτικό repo. Το token μένει μόνο σε αυτόν τον browser." }));
     } else {
       g.append(el("span", { class: "muted", text: (msg || "Συνδεδεμένο στο GitHub") + " · " + GH.owner + "/" + GH.repo }),
-        el("button", { type: "button", onclick: () => load(true) }, "Ανανέωση"),
+        el("button", { type: "button", class: "primary", onclick: () => load(true) }, "Ανανέωση"),
         el("button", { type: "button", onclick: () => { GH.token = ""; try { localStorage.removeItem("vtb-gh-token"); } catch (e) {} docs = []; renderGh(); render(); } }, "Αποσύνδεση"));
     }
   }
