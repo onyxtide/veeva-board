@@ -1,0 +1,613 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.gh { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:12px; }
+.gh input { font:inherit; padding:6px 8px; border:1px solid #ccc; border-radius:6px; min-width:260px; }
+.gh button { font:inherit; padding:6px 10px; border:1px solid #888; border-radius:6px; background:#fff; cursor:pointer; }
+.gh .muted { color:#666; }
+</style></head><body>
+<title>Veeva Task Board</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one narrow column built for a side tab; sticky toolbar, stacked task cards, newest first. */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --sunk: #e9eeec;
+  --line: #d5ddda;
+  --fg: #17211e;
+  --muted: #5a6964;
+  --accent: #0b6e5f;
+  --accent-soft: #d8eee9;
+  --ok: #1f7a3a; --ok-soft: #dcf1e2;
+  --warn: #9a5b00; --warn-soft: #fbecd2;
+  --bad: #a4302a; --bad-soft: #f8dedb;
+  --info: #2d5aa0; --info-soft: #dfe8f7;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111715; --surface: #18201e; --sunk: #0d1311; --line: #2b3734;
+    --fg: #e4ebe8; --muted: #93a39e; --accent: #4fc2ad; --accent-soft: #163a33;
+    --ok: #6fcf8a; --ok-soft: #173322; --warn: #f0b45a; --warn-soft: #3a2a10;
+    --bad: #f08a80; --bad-soft: #3b1a17; --info: #8fb2ee; --info-soft: #1a2840;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111715; --surface: #18201e; --sunk: #0d1311; --line: #2b3734;
+  --fg: #e4ebe8; --muted: #93a39e; --accent: #4fc2ad; --accent-soft: #163a33;
+  --ok: #6fcf8a; --ok-soft: #173322; --warn: #f0b45a; --warn-soft: #3a2a10;
+  --bad: #f08a80; --bad-soft: #3b1a17; --info: #8fb2ee; --info-soft: #1a2840;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+header.bar .wrap { padding-block: 10px; display: flex; flex-direction: column; gap: 8px; }
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .01em; text-wrap: balance; }
+.brand .count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.tools input[type=search] { flex: 1 1 160px; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+main .wrap { padding-block: 12px 40px; display: flex; flex-direction: column; gap: 10px; }
+.notice { font-size: 12px; color: var(--muted); padding: 8px 10px; border: 1px dashed var(--line); border-radius: var(--r); }
+.notice[data-kind="warn"] { color: var(--warn); border-color: var(--warn); }
+
+details.task { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+details.task > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+details.task > summary::-webkit-details-marker { display: none; }
+details.task > summary:focus-visible, button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.s-name { font-weight: 600; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.s-meta { grid-column: 1 / -1; display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 12px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
+.st-new { background: var(--info-soft); color: var(--info); }
+.st-open { background: var(--warn-soft); color: var(--warn); }
+.st-lead { background: var(--bad-soft); color: var(--bad); }
+.st-done { background: var(--ok-soft); color: var(--ok); }
+.act { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--fg); }
+.act .code { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--line); font-weight: 500; }
+
+.body { border-top: 1px solid var(--line); padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 14px; }
+.body section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.body h3 { margin: 10px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.verdict { padding: 10px 12px; border-radius: 6px; background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.verdict strong { display: block; font-size: 15px; }
+.verdict p { margin: 4px 0 0; }
+ul.plain, ol.steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+ul.plain li, ol.steps li { overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.src { font-size: 12px; color: var(--muted); }
+.hcp { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: grid; gap: 2px; }
+.hcp b { font-weight: 600; }
+.empty { color: var(--muted); font-style: italic; }
+.note { position: relative; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; padding-right: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.btn { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.tiny { padding: 1px 7px; font-size: 11px; font-weight: 500; }
+.ids { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; }
+.ids .k { color: var(--muted); }
+.ids .v { font-family: var(--mono); overflow-wrap: anywhere; min-width: 0; }
+.check { display: flex; flex-direction: column; gap: 4px; }
+.check label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.check label.done span { color: var(--muted); text-decoration: line-through; }
+.statusrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.statusrow select { font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+table.fc { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 12px; }
+table.fc th, table.fc td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.fc th { background: var(--sunk); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+table.fc tr:last-child td { border-bottom: 0; }
+table.fc tr.nochange td b { color: var(--muted); font-weight: 500; }
+.evgroup { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; display: flex; flex-direction: column; gap: 4px; }
+.evgroup.g-ok { border-color: var(--ok); } .evgroup.g-bad { border-color: var(--bad); } .evgroup.g-warn { border-color: var(--warn); } .evgroup.g-info { border-color: var(--info); }
+.evlabel { font-size: 12px; font-weight: 600; }
+.g-ok .evlabel { color: var(--ok); } .g-bad .evlabel { color: var(--bad); } .g-warn .evlabel { color: var(--warn); } .g-info .evlabel { color: var(--info); }
+.evlabel.refs { margin-top: 4px; color: var(--fg); }
+ul.sub { margin-top: 4px; }
+ol.nc li::marker { color: var(--warn); font-weight: 700; }
+.tabs { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tab { flex: 1 1 0; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 10px; border: 0; background: var(--bg); color: var(--muted); cursor: pointer; }
+.tab + .tab { border-left: 1px solid var(--line); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--surface); }
+.tab .n { font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
+.who { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+ol.trace { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+ol.trace li { overflow-wrap: anywhere; }
+.trace .tool { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--line); margin-right: 4px; }
+.trace .q { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 6px 12px; border-radius: 6px; font-size: 12px; z-index: 20; }
+@media (prefers-reduced-motion: no-preference) { details.task { transition: border-color .15s; } }
+details.task[open] { border-color: var(--accent); }
+/* Alerts: catch the eye on review, nothing louder */
+.ab { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; white-space: nowrap; border: 1px solid transparent; }
+.ab.a-suspect, .alert.a-suspect b { }
+.ab.a-suspect { background: var(--bad); color: var(--surface); }
+.ab.a-dup { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.ab.a-namesake { background: var(--info-soft); color: var(--info); border-color: var(--info); }
+details.task.has-sos { border-left: 5px solid var(--bad); }
+details.task.has-alert:not(.has-sos) { border-left: 5px solid var(--warn); }
+section.alerts { gap: 6px; margin-top: 10px; }
+.alert { padding: 8px 10px; border-radius: 6px; border-left: 4px solid; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.alert.a-suspect { background: var(--bad-soft); border-color: var(--bad); }
+.alert.a-suspect > b { color: var(--bad); }
+.alert.a-dup { background: var(--warn-soft); border-color: var(--warn); }
+.alert.a-dup > b { color: var(--warn); }
+.alert.a-namesake { background: var(--info-soft); border-color: var(--info); }
+.alert.a-namesake > b { color: var(--info); }
+</style>
+
+<header class="bar">
+  <div class="wrap">
+    <div class="brand">
+      <h1>Αποτελέσματα Veeva</h1>
+      <span class="count" id="count">Φόρτωση…</span>
+    </div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Ποιος δούλεψε το task"></div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Αναζήτηση: Task ID, VID, όνομα HCO" aria-label="Αναζήτηση">
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Φίλτρο κατάστασης"></div>
+    <div class="gh" id="gh"></div>
+  </div>
+</header>
+<main>
+  <div class="wrap" id="list">
+    <div class="notice" id="state">Φόρτωση αποτελεσμάτων…</div>
+  </div>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  const STATUS = {
+    new:  { label: "Νέο", cls: "st-new" },
+    open: { label: "Σε εξέλιξη", cls: "st-open" },
+    lead: { label: "Στον Lead", cls: "st-lead" },
+    done: { label: "Ολοκληρώθηκε", cls: "st-done" }
+  };
+  const FILTERS = [["all", "Όλα"], ["active", "Ανοιχτά"], ["lead", "Στον Lead"], ["done", "Ολοκληρωμένα"], ["alerts", "⚠ Alerts"]];
+  // alerts: [{type: suspect|dupTask|namesake, title, text, ids:[string]}]
+  const ALERT = {
+    suspect:  { label: "SOS · Suspect match", cls: "a-suspect", order: 0 },
+    dupTask:  { label: "Διπλότυπο task", cls: "a-dup", order: 1 },
+    namesake: { label: "Συνωνυμία", cls: "a-namesake", order: 2 }
+  };
+  function alertList(d) { return arr(d.alerts).filter(x => x && ALERT[x.type]).sort((a, b) => ALERT[a.type].order - ALERT[b.type].order); }
+  function alertBadges(list) {
+    const seen = new Set(), out = [];
+    for (const x of list) { if (seen.has(x.type)) continue; seen.add(x.type); out.push(el("span", { class: "ab " + ALERT[x.type].cls, text: "⚠ " + ALERT[x.type].label })); }
+    return out;
+  }
+  let docs = [], filter = "all", query = "", readOnly = false, firstRender = true;
+  const TABS = [["mario", "Προς Έρευνα"], ["claude", "Δουλεμένα από Σκριπτ"]];
+  let tab = (function () { try { return localStorage.getItem("vtb-tab") || "mario"; } catch (e) { return "mario"; } })();
+  const isClaude = (d) => d.workedBy === "claude";
+  const inTab = (d) => (tab === "claude") === isClaude(d);
+  function renderTabs() {
+    const t = $("tabs"); t.replaceChildren();
+    for (const [k, label] of TABS) {
+      const n = docs.filter(d => (k === "claude") === isClaude(d)).length;
+      t.append(el("button", { class: "tab", type: "button", role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; try { localStorage.setItem("vtb-tab", k); } catch (e) {} firstRender = true; render(); } }, label + " ", el("span", { class: "n", text: "· " + n })));
+    }
+  }
+  const openState = new Set();
+
+  const $ = (id) => document.getElementById(id);
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return n;
+  }
+  // Greek all-caps text carries no tonos (dialytika stay).
+  const caps = (s) => String(s == null ? "" : s).normalize("NFD").replace(/́/g, "").normalize("NFC");
+  try { document.documentElement.lang = "el"; } catch (e) {}
+  const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+  const str = (v) => (v == null ? "" : String(v));
+  const arr = (v) => Array.isArray(v) ? v : [];
+
+  let toastT;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 1600);
+  }
+  function copy(text, selectNode) {
+    const done = () => toast("Αντιγράφηκε");
+    const fallback = () => {
+      if (!selectNode) { toast("Επίλεξε και αντίγραψε χειροκίνητα"); return; }
+      const r = document.createRange(); r.selectNodeContents(selectNode);
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      toast("Πάτα Ctrl+C για αντιγραφή");
+    };
+    try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+  }
+  function fmtDate(iso) {
+    const d = new Date(iso); if (isNaN(d)) return "";
+    try {
+      return new Intl.DateTimeFormat("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(d);
+    } catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
+  }
+
+  function renderChips() {
+    const c = $("chips"); c.replaceChildren();
+    for (const [k, label] of FILTERS) {
+      const n = docs.filter(d => inTab(d) && match(d, k)).length;
+      c.append(el("button", { class: "chip", type: "button", "aria-pressed": String(filter === k), onclick: () => { filter = k; render(); } }, `${label} · ${n}`));
+    }
+  }
+  function match(d, f) {
+    const s = d.status || "new";
+    if (f === "all") return true;
+    if (f === "active") return s === "new" || s === "open";
+    if (f === "alerts") return alertList(d).length > 0;
+    return s === f;
+  }
+  function matchQuery(d) {
+    if (!query) return true;
+    const hay = [d.taskId, d.hcoName, d.taskType, (d.decision || d.action || {}).label, arr(d.ids).map(i => i.value).join(" ")].join(" ").toLowerCase();
+    return hay.includes(query);
+  }
+
+  async function save(d, patch) {
+    if (!GH.token || readOnly) { toast("Σύνδεση στο GitHub για αποθήκευση"); return; }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const cur = await GH.readDoc(d._id);
+        const data = Object.assign({}, cur.data, patch, { updatedAt: new Date().toISOString() });
+        const sha = await GH.writeDoc(d._id, data, cur.sha, "Board: update " + d._id);
+        const i = docs.findIndex(x => x._id === d._id);
+        if (i >= 0) docs[i] = norm(Object.assign({ _id: d._id, _sha: sha }, data));
+        render(); toast("Αποθηκεύτηκε");
+        return;
+      } catch (e) {
+        if (e && e.status === 409 || e && e.status === 422) continue;
+        if (e && (e.status === 401 || e.status === 403)) { toast("Το token δεν έχει δικαίωμα εγγραφής"); return; }
+        toast("Δεν αποθηκεύτηκε. Δοκίμασε ξανά."); return;
+      }
+    }
+    toast("Σύγκρουση εκδόσεων. Κάνε ανανέωση.");
+  }
+
+  function srcLine(x) {
+    const u = safeUrl(x.url);
+    const bits = [];
+    if (u) bits.push(el("a", { href: u, target: "_blank", rel: "noopener" }, str(x.source || "Πηγή")));
+    else if (x.source) bits.push(str(x.source));
+    if (x.age) bits.push((bits.length ? " · " : "") + str(x.age));
+    return bits.length ? el("div", { class: "src" }, bits) : null;
+  }
+  function sec(title, ...kids) { return el("section", null, el("h3", { text: caps(title) }), ...kids); }
+
+  // Off-schema rows (hcpName/date, string decision, evidence list, ids object, from/to) are shown instead of left blank.
+  function norm(d) {
+    const o = Object.assign({}, d);
+    if (!o.hcoName && o.hcpName) o.hcoName = "Ιατρός " + o.hcpName;
+    if (!o.createdAt && o.date) o.createdAt = o.date;
+    if (typeof o.decision === "string") o.decision = { label: o.decision };
+    if (Array.isArray(o.evidence)) { o.findings = o.evidence.map(x => typeof x === "string" ? { text: x } : Object.assign({ text: x.label || x.text, source: x.source || "Πηγή" }, x)); o.evidence = {}; }
+    if (o.ids && !Array.isArray(o.ids) && typeof o.ids === "object") o.ids = Object.keys(o.ids).map(k => ({ label: k, value: o.ids[k] }));
+    if (Array.isArray(o.ids)) o.ids = o.ids.map(x => typeof x === "string" ? { label: "ID", value: x } : x);
+    o.fieldChanges = arr(o.fieldChanges).map(r => (r && r.current == null && r.proposed == null) ? Object.assign({}, r, { current: r.from != null ? r.from : r.old, proposed: r.to != null ? r.to : r.new }) : r);
+    o.checklist = arr(o.checklist).map(x => typeof x === "string" ? { text: x, done: false } : x);
+    o.references = arr(o.references).map(x => typeof x === "string" ? { doc: x } : x);
+    if (typeof o.hcps === "string") o.hcps = [{ name: o.hcps }];
+    return o;
+  }
+
+  function card(d) {
+    const st = STATUS[d.status] || STATUS.new;
+    const a = d.decision || d.action || {};
+    const al0 = alertList(d);
+    const det = el("details", { class: "task" + (al0.length ? " has-alert" : "") + (al0.some(x => x.type === "suspect") ? " has-sos" : "") });
+    if (openState.has(d._id)) det.open = true;
+    det.addEventListener("toggle", () => { det.open ? openState.add(d._id) : openState.delete(d._id); });
+
+    det.append(el("summary", null,
+      el("span", { class: "s-name", text: str(d.hcoName) }),
+      el("span", { class: "pill " + st.cls, text: caps(st.label) }),
+      el("span", { class: "s-meta" },
+        el("span", { class: "mono", text: str(d.taskId) }),
+        isClaude(d) ? el("span", { class: "who", text: "Σκριπτ στο Veeva" }) : null,
+        alertBadges(al0),
+        d.taskType ? el("span", { text: str(d.taskType) }) : null,
+        a.label ? el("span", { class: "act" }, str(a.label), a.code ? el("span", { class: "code", text: str(a.code) }) : null) : null
+      )
+    ));
+
+    const body = el("div", { class: "body" });
+
+    // 0. Alerts first
+    if (al0.length) body.append(el("section", { class: "alerts" }, al0.map(o => {
+      const m = ALERT[o.type];
+      return el("div", { class: "alert " + m.cls },
+        el("b", { text: "⚠ " + m.label + (o.title ? ": " + str(o.title) : "") }),
+        o.text ? el("div", { text: str(o.text) }) : null,
+        arr(o.ids).length ? el("div", { class: "mono", text: arr(o.ids).map(str).join(" · ") }) : null);
+    })));
+
+    // 1. Decision & next steps
+    const steps = arr(d.nextSteps).length ? arr(d.nextSteps) : arr(d.steps).map(s => ({ text: s }));
+    const ds = sec("Απόφαση & Επόμενα Βήματα",
+      el("div", { class: "verdict" },
+        el("strong", null, str(a.label || "Χωρίς πρόταση"), a.code ? " · " + a.code : ""),
+        a.summary ? el("p", { text: str(a.summary) }) : null
+      )
+    );
+    if (steps.length) ds.append(el("ol", { class: "steps" }, steps.map(s => {
+      const o = typeof s === "string" ? { text: s } : (s || {});
+      return el("li", null,
+        o.title ? el("b", { text: str(o.title) + ": " }) : null, str(o.text),
+        arr(o.sub).length ? el("ul", { class: "plain sub" }, arr(o.sub).map(x => el("li", { text: str(x) }))) : null);
+    })));
+    body.append(ds);
+
+    // Status + date
+    const sel = el("select", { id: "st-" + d._id, "aria-label": "Κατάσταση", disabled: readOnly || !GH.token });
+    for (const k in STATUS) { const o = el("option", { value: k, text: STATUS[k].label }); if ((d.status || "new") === k) o.selected = true; sel.append(o); }
+    sel.addEventListener("change", () => save(d, { status: sel.value }));
+    body.append(el("div", { class: "statusrow" },
+      el("label", { for: "st-" + d._id, text: "Κατάσταση" }), sel,
+      (d.updatedAt || d.createdAt) ? el("span", { text: "Έρευνα: " + fmtDate(d.updatedAt || d.createdAt) }) : null
+    ));
+
+    // IDs
+    const ids = arr(d.ids);
+    if (ids.length) {
+      const g = el("div", { class: "ids" });
+      for (const i of ids) {
+        const v = el("span", { class: "v", text: str(i.value) });
+        g.append(el("span", { class: "k", text: str(i.label) }), v,
+          el("button", { class: "btn ghost tiny", type: "button", onclick: () => copy(str(i.value), v) }, "Αντιγραφή"));
+      }
+      body.append(sec("IDs", g));
+    }
+
+    // 2. Field changes
+    const fc = arr(d.fieldChanges);
+    if (fc.length) {
+      const tb = el("table", { class: "fc" },
+        el("thead", null, el("tr", null, ["Πεδίο (Network)", "Τρέχουσα", "Προτεινόμενη", "Σημείωση"].map(h => el("th", { scope: "col", text: caps(h) })))),
+        el("tbody", null, fc.map(r => el("tr", { class: r.change === false ? "nochange" : null },
+          el("td", { class: "mono", text: str(r.field) }),
+          el("td", { text: str(r.current) }),
+          el("td", null, el("b", { text: str(r.proposed) })),
+          el("td", { class: "src", text: str(r.note) })
+        )))
+      );
+      body.append(sec("Αλλαγές Πεδίων", el("div", { class: "tablewrap" }, tb)));
+    }
+
+    // HCPs
+    const h = arr(d.hcps);
+    const hs = sec("HCPs / affiliations");
+    if (!h.length) hs.append(el("div", { class: "empty", text: str(d.hcpsEmpty || "Δεν βρέθηκαν HCPs με συμβατή πηγή.") }));
+    for (const p of h) {
+      const u = safeUrl(p.url);
+      hs.append(el("div", { class: "hcp" },
+        el("b", { text: str(p.name) }),
+        el("span", { class: "src" }, [p.relationship, p.role, p.evidence].filter(Boolean).map(str).join(" · ")),
+        u ? el("span", { class: "src" }, el("a", { href: u, target: "_blank", rel: "noopener" }, str(p.source || "Validate URL")), p.age ? " · " + p.age : "") : null,
+        p.searchString ? el("span", { class: "src" }, "Search String: ", el("span", { class: "mono", text: str(p.searchString) })) : null
+      ));
+    }
+    body.append(hs);
+
+    // 3. Evidence & references
+    const ev = d.evidence || {};
+    const groups = [
+      ["confirming", "Επιβεβαιωτικά (Confirming)", "g-ok"],
+      ["notApplicable", "Μη εφαρμόσιμα / εξαιρετέα", "g-bad"],
+      ["insufficient", "Ανεπαρκή (Insufficient)", "g-warn"],
+      ["notChecked", "Μη ελεγμένα ακόμη", "g-info"]
+    ];
+    const evSec = sec("Τεκμηρίωση & Παραπομπές");
+    let anyEv = false;
+    for (const [k, label, cls] of groups) {
+      const items = arr(ev[k]); if (!items.length) continue; anyEv = true;
+      evSec.append(el("div", { class: "evgroup " + cls },
+        el("div", { class: "evlabel", text: label }),
+        el("ul", { class: "plain" }, items.map(x => { const o = typeof x === "string" ? { text: x } : (x || {}); return el("li", null, str(o.text), srcLine(o)); }))
+      ));
+    }
+    if (!anyEv && arr(d.findings).length) {
+      anyEv = true;
+      evSec.append(el("ul", { class: "plain" }, arr(d.findings).map(x => el("li", null, str(x.text), srcLine(x)))));
+    }
+    const refs = arr(d.references);
+    if (refs.length) {
+      evSec.append(el("div", { class: "evlabel refs", text: "Παραπομπές Work Instructions" }),
+        el("ul", { class: "plain refs" }, refs.map(r => el("li", null,
+          r.topic ? el("b", { text: str(r.topic) + ": " }) : null,
+          el("i", { text: str(r.doc) }),
+          [r.code, r.version ? "v" + r.version : "", r.effective ? "Eff. " + r.effective : ""].filter(Boolean).length ? " (" + [r.code, r.version ? "v" + r.version : "", r.effective ? "Eff. " + r.effective : ""].filter(Boolean).join(", ") + ")" : "",
+          r.pages ? el("b", { text: ", σελ. " + str(r.pages) }) : null,
+          r.text ? el("div", { class: "src", text: str(r.text) }) : null
+        ))));
+    }
+    if (anyEv || refs.length) body.append(evSec);
+
+    // 3b. Research trace (for QA disputes)
+    const rl = arr(d.researchLog);
+    if (rl.length) body.append(sec("Ιστορικό έρευνας (trace) · " + rl.length,
+      el("ol", { class: "trace" }, rl.map(x => {
+        const o = x || {}; const u = safeUrl(o.url);
+        return el("li", null,
+          o.tool ? el("span", { class: "tool", text: str(o.tool) }) : null,
+          o.query ? el("span", { class: "q", text: str(o.query) }) : null,
+          o.result ? el("div", { text: str(o.result) }) : null,
+          (u || o.at) ? el("div", { class: "src" }, u ? el("a", { href: u, target: "_blank", rel: "noopener" }, str(o.source || u)) : null, o.at ? (u ? " · " : "") + str(o.at) : "") : null);
+      }))));
+
+    // 3c. What Claude did in Veeva
+    const al = arr(d.actionsLog);
+    if (al.length) body.append(sec("Ενέργειες στο Veeva",
+      el("ol", { class: "steps" }, al.map(x => { const o = typeof x === "string" ? { text: x } : (x || {}); return el("li", null, o.at ? el("span", { class: "mono", text: str(o.at) + " " }) : null, str(o.text)); }))));
+
+    // 4. Needs confirmation
+    const nc = arr(d.needsConfirmation);
+    if (nc.length) body.append(sec("Needs confirmation",
+      el("ol", { class: "steps nc" }, nc.map(x => { const o = typeof x === "string" ? { text: x } : (x || {}); return el("li", null, o.title ? el("b", { text: str(o.title) + ": " }) : null, str(o.text)); }))));
+
+    // 5. Draft note
+    if (d.note) {
+      const pre = el("div", { class: "note", text: str(d.note) });
+      body.append(sec("Draft Note" + (d.noteLang ? " (" + d.noteLang + ")" : ""), pre,
+        el("div", { class: "row" },
+          el("button", { class: "btn", type: "button", onclick: () => copy(str(d.note), pre) }, "Αντιγραφή note"),
+          el("span", { class: "src", text: "Επικόλληση στο τέλος του υπάρχοντος note" }))
+      ));
+    }
+
+    // Checklist
+    const cl = arr(d.checklist);
+    if (cl.length) {
+      const box = el("div", { class: "check" });
+      cl.forEach((c, i) => {
+        const cb = el("input", { type: "checkbox", id: `ck-${d._id}-${i}`, disabled: readOnly || !GH.token });
+        cb.checked = !!c.done;
+        cb.addEventListener("change", () => {
+          const next = cl.map((x, j) => ({ text: str(x.text), done: j === i ? cb.checked : !!x.done }));
+          save(d, { checklist: next });
+        });
+        box.append(el("label", { for: `ck-${d._id}-${i}`, class: c.done ? "done" : null }, cb, el("span", { text: str(c.text) })));
+      });
+      const n = cl.filter(c => c.done).length;
+      body.append(sec(`Checklist πριν το submit · ${n}/${cl.length}`, box));
+    }
+
+    // Caveats
+    const cv = arr(d.caveats);
+    if (cv.length) body.append(sec("Προσοχή", el("ul", { class: "plain" }, cv.map(s => el("li", { text: str(s) })))));
+
+    det.append(body);
+    return det;
+  }
+
+  function render() {
+    renderTabs();
+    renderChips();
+    const list = $("list");
+    const shown = docs.filter(d => inTab(d) && match(d, filter) && matchQuery(d));
+    $("count").textContent = `${docs.length} task${docs.length === 1 ? "" : "s"}`;
+    if (firstRender && shown.length) { openState.add(shown[0]._id); firstRender = false; }
+    const kids = [];
+    if (readOnly) kids.push(el("div", { class: "notice", "data-kind": "warn", text: "Προβολή μόνο για ανάγνωση: οι αλλαγές κατάστασης και checklist δεν αποθηκεύονται εδώ." }));
+    if (!docs.length) kids.push(el("div", { class: "notice", text: "Δεν υπάρχουν ακόμα αποτελέσματα στο repo." }));
+    else if (!shown.length) kids.push(el("div", { class: "notice", text: tab === "claude" && !docs.some(isClaude) ? "Δεν υπάρχουν ακόμα tasks δουλεμένα από Σκριπτ στο Veeva." : "Κανένα task σε αυτό το φίλτρο." }));
+    shown.forEach(d => kids.push(card(d)));
+    list.replaceChildren(...kids);
+  }
+
+  $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
+
+  // ---- GitHub storage: one JSON file per card in a PRIVATE repo ----
+  const GH = {
+    owner: "onyxtide", repo: "veeva-steward-assistant", branch: "main", dir: "board/tasks",
+    token: (function () { try { return localStorage.getItem("vtb-gh-token") || ""; } catch (e) { return ""; } })(),
+    headSha: null,
+    async api(path, opts) {
+      const r = await fetch("https://api.github.com/repos/" + this.owner + "/" + this.repo + path, Object.assign({ cache: "no-store" }, opts || {}, {
+        headers: Object.assign({ "Accept": "application/vnd.github+json", "Authorization": "Bearer " + this.token, "X-GitHub-Api-Version": "2022-11-28" }, (opts && opts.headers) || {})
+      }));
+      if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; }
+      return r.status === 204 ? null : r.json();
+    },
+    b64dec(b64) { const bin = atob(b64.replace(/\n/g, "")); const u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return new TextDecoder().decode(u); },
+    b64enc(text) { const u = new TextEncoder().encode(text); let bin = ""; for (let k = 0; k < u.length; k += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); return btoa(bin); },
+    path(id) { return this.dir + "/" + encodeURIComponent(id) + ".json"; },
+    async readDoc(id) {
+      const f = await this.api("/contents/" + this.path(id) + "?ref=" + this.branch);
+      return { sha: f.sha, data: JSON.parse(this.b64dec(f.content)) };
+    },
+    async writeDoc(id, data, sha, message) {
+      const body = { message, branch: this.branch, content: this.b64enc(JSON.stringify(data, null, 1) + "\n") };
+      if (sha) body.sha = sha;
+      const r = await this.api("/contents/" + this.path(id), { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+      return r.content.sha;
+    },
+    async head() { const b = await this.api("/branches/" + this.branch); return b.commit.sha; },
+    async listAll(prev) {
+      const t = await this.api("/git/trees/" + this.branch + "?recursive=1");
+      const files = t.tree.filter(x => x.type === "blob" && x.path.startsWith(this.dir + "/") && x.path.endsWith(".json"));
+      const bySha = new Map(arr(prev).map(d => [d._sha, d]));
+      const out = new Array(files.length); let next = 0;
+      const worker = async () => {
+        while (next < files.length) {
+          const k = next++, f = files[k];
+          const id = decodeURIComponent(f.path.slice(this.dir.length + 1, -5));
+          const old = bySha.get(f.sha);
+          if (old) { out[k] = old; continue; }
+          try {
+            const b = await this.api("/git/blobs/" + f.sha);
+            out[k] = norm(Object.assign({ _id: id, _sha: f.sha }, JSON.parse(this.b64dec(b.content))));
+          } catch (e) { out[k] = null; }
+        }
+      };
+      await Promise.all(Array.from({ length: 8 }, worker));
+      return out.filter(Boolean).sort((a, b) => str(b.createdAt).localeCompare(str(a.createdAt)));
+    }
+  };
+
+  function renderGh(msg) {
+    const g = $("gh"); g.replaceChildren();
+    if (!GH.token) {
+      const inp = el("input", { type: "password", id: "ghtok", placeholder: "GitHub token (fine-grained, μόνο αυτό το repo)", autocomplete: "off" });
+      g.append(inp, el("button", { type: "button", onclick: () => {
+        const v = inp.value.trim(); if (!v) return;
+        GH.token = v; try { localStorage.setItem("vtb-gh-token", v); } catch (e) {}
+        load(true);
+      } }, "Σύνδεση"), el("span", { class: "muted", text: msg || "Τα δεδομένα είναι σε ιδιωτικό repo. Το token μένει μόνο σε αυτόν τον browser." }));
+    } else {
+      g.append(el("span", { class: "muted", text: (msg || "Συνδεδεμένο στο GitHub") + " · " + GH.owner + "/" + GH.repo }),
+        el("button", { type: "button", onclick: () => load(true) }, "Ανανέωση"),
+        el("button", { type: "button", onclick: () => { GH.token = ""; try { localStorage.removeItem("vtb-gh-token"); } catch (e) {} docs = []; renderGh(); render(); } }, "Αποσύνδεση"));
+    }
+  }
+
+  async function load(force) {
+    if (!GH.token) { renderGh(); $("count").textContent = ""; $("list").replaceChildren(el("div", { class: "notice", text: "Σύνδεσε το GitHub token σου (πάνω) για να φορτώσουν τα tasks." })); return; }
+    try {
+      const h = await GH.head();
+      if (!force && h === GH.headSha) return;
+      GH.headSha = h;
+      docs = await GH.listAll(docs);
+      renderGh("Ενημερώθηκε " + new Date().toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" }));
+      render();
+    } catch (e) {
+      if (e && (e.status === 401 || e.status === 403 || e.status === 404)) {
+        GH.token = ""; try { localStorage.removeItem("vtb-gh-token"); } catch (x) {}
+        renderGh("Το token δεν δουλεύει για αυτό το repo (" + e.status + "). Δοκίμασε άλλο.");
+        docs = []; render();
+      } else renderGh("Σφάλμα σύνδεσης με το GitHub. Δοκιμάζω ξανά σε 1 λεπτό.");
+    }
+  }
+
+  (async function start() {
+    renderTabs();
+    renderChips();
+    renderGh();
+    await load(true);
+    setInterval(() => { if (!document.hidden) load(false); }, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) load(false); });
+  })();
+})();
+</script>
+
+</body></html>
